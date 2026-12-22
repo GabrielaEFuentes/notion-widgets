@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi proyección anual</title>
+<style>
+:root{color-scheme:light;--ink:#263b32;--muted:#6b786e;--bg:#f8f9f6;--line:#dce2da;--accent:#456b54;--white:#fff;--negative:#a04b43}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:660px;margin:auto;padding:22px 20px}
+h1{font-size:20px;font-weight:650;margin:0 0 12px;letter-spacing:-.025em}
+.summary{background:#e9efe7;border:1px solid #dbe5d8;border-radius:16px;padding:15px 17px;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.metric{min-width:0}
+.metric+.metric{border-left:1px solid #cbd9ca;padding-left:14px}
+.label{font-size:12px;color:var(--muted);font-weight:550}
+.total{font-size:clamp(19px,5vw,32px);font-weight:680;letter-spacing:-.045em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.25}
+.detail{font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+.net{grid-column:1/-1;border-top:1px solid #cbd9ca;padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.net .total{font-size:clamp(18px,4vw,24px)}
+.final{grid-column:1/-1;background:#dce8d9;border:1px solid #cbd9ca;border-radius:11px;padding:13px 15px;min-width:0}.final .total{font-size:clamp(25px,6vw,39px);margin-top:3px}.balance-field{grid-column:1/-1}
+.negative{color:var(--negative)}
+.inputs{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(100px,1fr);gap:10px;margin-bottom:20px}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,.5fr) auto;gap:8px;align-items:end;margin-bottom:12px}
+h2{font-size:15px;margin:0 0 8px;font-weight:650}
+label{display:block;font-size:12px;font-weight:550;color:var(--muted);margin-bottom:5px}
+input,button,select{font:inherit;border-radius:8px;min-height:39px}
+input,select{width:100%;border:1px solid var(--line);padding:8px 10px;background:var(--white);color:var(--ink)}
+button{cursor:pointer;border:0;background:var(--accent);color:white;padding:8px 12px;font-weight:600}
+button:hover{filter:brightness(.94)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #759570;outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}
+li{border-bottom:1px solid var(--line);padding:11px 0}
+.item-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:9px}
+.item-name{overflow-wrap:anywhere}
+.amount{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.icon{background:transparent;color:var(--muted);font-size:12px;font-weight:600;min-height:30px;padding:5px}
+.icon.remove{color:var(--negative)}
+.bar{height:5px;background:#e6ebe3;border-radius:8px;margin-top:7px;overflow:hidden}
+.bar span{height:100%;display:block;background:#86a487;border-radius:8px}
+#empty{color:var(--muted);font-size:13px;text-align:center;padding:13px 4px;margin:0}
+.note{color:var(--muted);font-size:11px;margin:15px 0 0}
+#status{font-size:12px;color:var(--negative);margin:8px 0}
+#status:empty{display:none}
+#cancel{background:#e4e8e1;color:var(--ink);font-size:12px;min-height:30px;margin-bottom:6px}
+@media(max-width:410px){main{padding:15px 12px}form{grid-template-columns:1fr 1fr}form button{grid-column:1/-1}.item-row{gap:4px}.icon{padding:4px}.summary{padding:13px}.metric+.metric{padding-left:10px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Mi proyección anual</h1>
+  <section class="summary" aria-label="Resumen de proyección" aria-live="polite">
+    <div class="metric">
+      <div class="label">Ahorro proyectado</div>
+      <div class="total" id="savings-total">Q0.00</div>
+      <div class="detail" id="savings-monthly">Q0.00 al mes</div>
+    </div>
+    <div class="metric">
+      <div class="label">Gastos proyectados</div>
+      <div class="total" id="expense-total">Q0.00</div>
+      <div class="detail" id="expense-monthly">Q0.00 al mes</div>
+    </div>
+    <div class="net">
+      <div><div class="label">Movimiento neto proyectado</div><div class="detail">Ahorro menos gastos</div></div>
+      <div class="total" id="net-total">Q0.00</div>
+    </div>
+    <div class="final">
+      <div class="label">Saldo proyectado al final del período</div>
+      <div class="total" id="final-total">Q0.00</div>
+      <div class="detail">Saldo inicial + movimiento neto</div>
+    </div>
+  </section>
+  <div class="inputs">
+    <div class="balance-field"><label for="initial-balance">Saldo inicial de mi cuenta (Q)</label><input id="initial-balance" type="number" min="0" max="999999999" step=".01" inputmode="decimal" placeholder="0.00"></div>
+    <div><label for="monthly-saving">Ahorro mensual (Q)</label><input id="monthly-saving" type="number" min="0" max="999999999" step=".01" inputmode="decimal" placeholder="0.00"></div>
+    <div><label for="months">Período</label><select id="months">
+      <option value="1">1 mes</option><option value="2">2 meses</option><option value="3">3 meses</option><option value="4">4 meses</option><option value="5">5 meses</option><option value="6">6 meses</option><option value="7">7 meses</option><option value="8">8 meses</option><option value="9">9 meses</option><option value="10">10 meses</option><option value="11">11 meses</option><option value="12" selected>12 meses</option>
+    </select></div>
+  </div>
+  <h2>Gastos fijos mensuales</h2>
+  <form id="entry-form">
+    <div><label for="name">Concepto</label><input id="name" maxlength="100" placeholder="Ej. Internet" required></div>
+    <div><label for="amount">Monto (Q)</label><input id="amount" type="number" min="0.01" max="999999999" step=".01" inputmode="decimal" placeholder="0.00" required></div>
+    <button id="submit" type="submit">Agregar</button>
+  </form>
+  <button id="cancel" type="button" hidden>Cancelar edición</button>
+  <p id="status" role="status"></p>
+  <ul id="entries" aria-label="Gastos fijos"></ul>
+  <p id="empty">Agrega los gastos que se repiten cada mes.</p>
+  <p class="note" id="storage-note">Estimación basada en montos constantes. Los datos se guardan solo en este navegador si el almacenamiento está disponible; no se sincronizan con Notion.</p>
+</main>
+<script>
+"use strict";
+const KEY = "notion-proyeccion-anual-v1";
+const MAX = 99999999900;
+const $ = id => document.getElementById(id);
+const balanceInput = $("initial-balance"), savingInput = $("monthly-saving"), period = $("months"), form = $("entry-form");
+const nameInput = $("name"), amountInput = $("amount"), list = $("entries"), status = $("status");
+let state = {balance:0,saving:0,months:12,entries:[]};
+let editIndex = -1;
+const validCents = c => Number.isSafeInteger(c) && c >= 0 && c <= MAX;
+const display = cents => (cents < 0 ? "−" : "") + "Q" + (Math.abs(cents)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const parse = raw => Math.round(Number(raw)*100);
+function warning() {
+  $("storage-note").textContent = "Estimación basada en montos constantes. El almacenamiento no está disponible aquí; los datos se perderán si recargas o cierras el widget.";
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (validCents(saved.balance)) state.balance = saved.balance;
+    if (validCents(saved.saving)) state.saving = saved.saving;
+    if (Number.isInteger(saved.months) && saved.months >= 1 && saved.months <= 12) state.months = saved.months;
+    if (Array.isArray(saved.entries)) state.entries = saved.entries.filter(e => e && typeof e.name === "string" && e.name.trim() && validCents(e.cents) && e.cents > 0);
+  } catch { warning(); }
+}
+function save() {
+  try { localStorage.setItem(KEY,JSON.stringify(state)); }
+  catch { warning(); }
+}
+function totals() {
+  const expense = state.entries.reduce((sum,e)=>sum+e.cents,0);
+  const income = state.saving*state.months;
+  const outgo = expense*state.months;
+  const net=income-outgo;
+  return {expense,income,outgo,net,final:state.balance+net};
+}
+function resetForm() {
+  editIndex = -1;
+  form.reset();
+  $("submit").textContent = "Agregar";
+  $("cancel").hidden = true;
+  status.textContent = "";
+}
+function render() {
+  const t = totals();
+  $("savings-total").textContent = display(t.income);
+  $("expense-total").textContent = display(t.outgo);
+  $("savings-monthly").textContent = display(state.saving)+" al mes";
+  $("expense-monthly").textContent = display(t.expense)+" al mes";
+  $("net-total").textContent = display(t.net);
+  $("net-total").classList.toggle("negative",t.net<0);
+  $("final-total").textContent = display(t.final);
+  $("final-total").classList.toggle("negative",t.final<0);
+  $("empty").hidden = state.entries.length !== 0;
+  list.replaceChildren();
+  state.entries.forEach((item,index)=>{
+    const li = document.createElement("li");
+    const row = document.createElement("div");
+    row.className = "item-row";
+    const name=document.createElement("span"), value=document.createElement("span"), edit=document.createElement("button"), remove=document.createElement("button");
+    name.className="item-name"; name.textContent=item.name;
+    value.className="amount"; value.textContent=display(item.cents);
+    edit.className="icon"; edit.type="button"; edit.textContent="Editar";
+    edit.setAttribute("aria-label","Editar "+item.name);
+    edit.addEventListener("click",()=>{
+      editIndex=index;nameInput.value=item.name;amountInput.value=(item.cents/100).toFixed(2);
+      $("submit").textContent="Guardar";$("cancel").hidden=false;nameInput.focus();
+    });
+    remove.className="icon remove";remove.type="button";remove.textContent="Quitar";
+    remove.setAttribute("aria-label","Quitar "+item.name);
+    remove.addEventListener("click",()=>{state.entries.splice(index,1);resetForm();save();render();});
+    row.append(name,value,edit,remove);
+    const annual=document.createElement("div");annual.className="detail";annual.textContent=display(item.cents*state.months)+" en "+state.months+(state.months===1?" mes":" meses");
+    const bar=document.createElement("div"), fill=document.createElement("span");bar.className="bar";bar.setAttribute("aria-hidden","true");fill.style.width=(t.expense?item.cents/t.expense*100:0)+"%";bar.append(fill);
+    li.append(row,annual,bar);list.append(li);
+  });
+}
+balanceInput.addEventListener("input",()=>{
+  const cents = parse(balanceInput.value);
+  if (!validCents(cents)) { balanceInput.setCustomValidity("Ingresa un saldo válido igual o mayor que cero."); balanceInput.reportValidity(); return; }
+  balanceInput.setCustomValidity("");
+  state.balance=cents;save();render();
+});
+savingInput.addEventListener("input",()=>{
+  const cents = parse(savingInput.value);
+  if (!validCents(cents)) { savingInput.setCustomValidity("Ingresa un monto válido igual o mayor que cero."); savingInput.reportValidity(); return; }
+  savingInput.setCustomValidity("");
+  state.saving=cents;save();render();
+});
+period.addEventListener("change",()=>{state.months=Number(period.value);save();render();});
+form.addEventListener("submit",e=>{
+  e.preventDefault();
+  const name=nameInput.value.trim(), cents=parse(amountInput.value);
+  if(!name||!validCents(cents)||cents===0){status.textContent="Ingresa un concepto y un monto válido mayor que cero.";return;}
+  if(editIndex===-1)state.entries.push({name,cents});else state.entries[editIndex]={name,cents};
+  resetForm();save();render();nameInput.focus();
+});
+$("cancel").addEventListener("click",resetForm);
+load();
+balanceInput.value=state.balance?(state.balance/100).toFixed(2):"";
+savingInput.value=state.saving?(state.saving/100).toFixed(2):"";
+period.value=String(state.months);
+render();
+</script>
+</body>
+</html>
