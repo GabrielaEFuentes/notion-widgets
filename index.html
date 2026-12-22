@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis gastos mensuales</title>
+<style>
+:root{color-scheme:light;--ink:#263b32;--muted:#6b786e;--bg:#f8f9f6;--line:#dce2da;--accent:#456b54;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:660px;margin:auto;padding:24px 20px}
+h1{font-size:20px;font-weight:650;margin:0 0 12px}
+.summary{background:#e9efe7;border:1px solid #dbe5d8;border-radius:16px;padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}
+.summary div+div{border-left:1px solid #cbd9ca;padding-left:16px}
+.label{font-size:12px;color:var(--muted);font-weight:550}
+.total{font-size:clamp(20px,5vw,35px);font-weight:680;letter-spacing:-.045em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,.5fr) auto;gap:8px;align-items:end;margin-bottom:12px}
+label{display:block;font-size:12px;font-weight:550;color:var(--muted);margin-bottom:5px}
+input,button{font:inherit;border-radius:8px;min-height:39px}
+input{width:100%;border:1px solid var(--line);padding:8px 10px;background:var(--white);color:var(--ink)}
+button{cursor:pointer;border:0;background:var(--accent);color:white;padding:8px 12px;font-weight:600}
+button:hover{filter:brightness(.94)}
+button:focus-visible,input:focus-visible{outline:2px solid #759570;outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:9px;border-bottom:1px solid var(--line);padding:12px 0}
+.item-name{overflow-wrap:anywhere}
+.amount{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.icon{background:transparent;color:var(--muted);font-size:12px;font-weight:600;min-height:32px;padding:5px}
+.icon.remove{color:#a04b43}
+#empty{color:var(--muted);font-size:13px;text-align:center;padding:18px 4px}
+.note{color:var(--muted);font-size:11px;margin-top:15px}
+#status{font-size:12px;color:#a04b43;min-height:1em}
+#cancel{background:#e4e8e1;color:var(--ink);font-size:12px;min-height:30px}
+@media(max-width:400px){main{padding:16px 12px}form{grid-template-columns:1fr 1fr}form button{grid-column:1/-1}li{gap:4px}.icon{padding:4px}.summary{padding:14px 12px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Mis gastos mensuales</h1>
+  <section class="summary" aria-label="Resumen de gastos" aria-live="polite">
+    <div><div class="label">Total mensual</div><div class="total" id="monthly">Q0.00</div></div>
+    <div><div class="label">Total anual estimado</div><div class="total" id="yearly">Q0.00</div></div>
+  </section>
+  <form id="entry-form">
+    <div><label for="name">Concepto</label><input id="name" maxlength="100" placeholder="Ej. Internet" required></div>
+    <div><label for="amount">Monto mensual (Q)</label><input id="amount" type="number" min="0.01" max="999999999" step=".01" inputmode="decimal" placeholder="0.00" required></div>
+    <button id="submit" type="submit">Agregar</button>
+  </form>
+  <button id="cancel" type="button" hidden>Cancelar edición</button>
+  <p id="status" role="status"></p>
+  <ul id="entries" aria-label="Gastos"></ul>
+  <p id="empty">Agrega tu primer gasto mensual.</p>
+  <p class="note" id="storage-note">Los datos se guardan solo en este navegador cuando el almacenamiento está disponible. No se sincronizan con Notion ni con otros dispositivos.</p>
+</main>
+<script>
+"use strict";
+const KEY = "gabriela-gastos-mensuales-v1";
+const $ = id => document.getElementById(id);
+const form = $("entry-form"), nameInput = $("name"), amountInput = $("amount"), list = $("entries");
+const status = $("status");
+const format = cents => "Q" + (cents / 100).toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+let entries = [];
+let editIndex = -1;
+function readEntries() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (Array.isArray(data)) entries = data.filter(item => item && typeof item.name === "string" && Number.isSafeInteger(item.cents) && item.cents > 0);
+    }
+  } catch {
+    $("storage-note").textContent = "El almacenamiento no está disponible aquí. Los datos se perderán al cerrar o recargar el widget.";
+  }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(entries)); }
+  catch { $("storage-note").textContent = "El almacenamiento no está disponible aquí. Los datos se perderán al cerrar o recargar el widget."; }
+}
+function resetForm() {
+  editIndex = -1;
+  form.reset();
+  $("submit").textContent = "Agregar";
+  $("cancel").hidden = true;
+  status.textContent = "";
+}
+function render() {
+  list.replaceChildren();
+  const total = entries.reduce((sum, item) => sum + item.cents, 0);
+  $("monthly").textContent = format(total);
+  $("yearly").textContent = format(total * 12);
+  $("empty").hidden = entries.length !== 0;
+  entries.forEach((item, index) => {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "item-name";
+    name.textContent = item.name;
+    const amount = document.createElement("span");
+    amount.className = "amount";
+    amount.textContent = format(item.cents);
+    const edit = document.createElement("button");
+    edit.className = "icon";
+    edit.type = "button";
+    edit.textContent = "Editar";
+    edit.setAttribute("aria-label", "Editar " + item.name);
+    edit.addEventListener("click", () => {
+      editIndex = index;
+      nameInput.value = item.name;
+      amountInput.value = (item.cents / 100).toFixed(2);
+      $("submit").textContent = "Guardar";
+      $("cancel").hidden = false;
+      nameInput.focus();
+    });
+    const remove = document.createElement("button");
+    remove.className = "icon remove";
+    remove.type = "button";
+    remove.textContent = "Quitar";
+    remove.setAttribute("aria-label", "Quitar " + item.name);
+    remove.addEventListener("click", () => {
+      entries.splice(index, 1);
+      resetForm();
+      save();
+      render();
+    });
+    li.append(name, amount, edit, remove);
+    list.append(li);
+  });
+}
+form.addEventListener("submit", e => {
+  e.preventDefault();
+  const name = nameInput.value.trim();
+  const cents = Math.round(Number(amountInput.value) * 100);
+  if (!name || !Number.isSafeInteger(cents) || cents <= 0 || cents > 99999999900) {
+    status.textContent = "Ingresa un concepto y un monto válido mayor que cero.";
+    return;
+  }
+  if (editIndex === -1) entries.push({name,cents});
+  else entries[editIndex] = {name,cents};
+  save();
+  resetForm();
+  render();
+  nameInput.focus();
+});
+$("cancel").addEventListener("click", resetForm);
+readEntries();
+render();
+</script>
+</body>
+</html>
